@@ -291,9 +291,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .notice.error { border-color: #e8c5d0; color: var(--red); background: #fbeef1; }
 .notice.success { border-color: #c4ded2; color: var(--green); background: #eaf4ee; }
 #monitorWarning, #configNotice { margin-bottom: 12px; }
-.settings-grid { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); }
+.settings-grid { grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); align-items: start; align-content: start; }
 .settings-panel { display: flex; flex-direction: column; }
-.settings-side { display: grid; grid-auto-rows: 1fr; gap: var(--panel-gap); min-width: 0; }
 fieldset, .side-body { padding: 18px 20px; flex: 1 1 auto; display: flex; flex-direction: column; }
 fieldset { border: 0; margin: 0; min-width: 0; }
 fieldset > label, .field label, .side-body label { display: block; margin-bottom: 5px; font-weight: 650; }
@@ -301,10 +300,10 @@ fieldset > label, .field label, .side-body label { display: block; margin-bottom
 .field { min-width: 0; }
 .field .hint { margin-top: 5px; }
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-fieldset > .field, .form-row, .settings-actions { margin-top: 16px; }
-.settings-actions { margin-top: auto; padding-top: 20px; }
-.presets { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 5px; }
-.presets button { font-size: 12px; }
+fieldset > .field, .form-row { margin-top: 16px; }
+.settings-actions { margin-top: 20px; }
+.model-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+#baseHint, #modelListNotice { margin-top: 5px; }
 .settings-actions, .address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .address-row { flex-direction: row; align-content: center; }
 .feedback { color: var(--green); font-size: 13px; }
@@ -323,7 +322,6 @@ fieldset > .field, .form-row, .settings-actions { margin-top: 16px; }
   #monitorPage { height: auto; }
   .monitor-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .monitor-grid { grid-template-rows: none; }
-  .settings-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stream, .inspector { height: auto; }
   .empty { min-height: 240px; }
   .log-list { min-height: 70px; max-height: 40vh; }
@@ -348,6 +346,5 @@ fieldset > .field, .form-row, .settings-actions { margin-top: 16px; }
   .detail-head, .panel-head { padding-inline: 12px; }
   .tabs { padding-inline: 5px; }
   .tab { padding-inline: 8px; }
-  .form-row, .settings-side { grid-template-columns: minmax(0, 1fr); }
-  .settings-side { grid-auto-rows: auto; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
 }

@@ -579,60 +579,72 @@ function runHome() {
 function runSettings() {
   const form = $('settingsForm');
   const baseUrl = $('upstreamBaseUrl');
+  const keyMode = $('keyMode');
+  const keyOverride = $('keyOverride');
+  const testKey = $('testKey');
+  const model = $('modelOverride');
+  const modelButton = $('getModels');
+  const modelNotice = $('modelListNotice');
   let current;
+  let modelListVersion = 0;
 
-  function modes() {
-    const overrideKey = $('keyMode').value === 'override';
-    const overrideModel = $('modelMode').value === 'override';
-    const keepAllowed = current?.hasApiKeyOverride && baseUrl.value.trim().replace(/\/+$/, '') === current.upstreamBaseUrl;
+  function matchesSavedBase() {
+    return baseUrl.value.trim().replace(/\/+$/, '') === current?.upstreamBaseUrl;
+  }
+  function updateKeyField() {
+    const overrideKey = keyMode.value === 'override';
+    const keepAllowed = current?.hasApiKeyOverride && matchesSavedBase();
     $('keyField').hidden = !overrideKey;
-    $('modelField').hidden = !overrideModel;
-    $('keyOverride').required = overrideKey && !keepAllowed;
-    $('modelOverride').required = overrideModel;
+    keyOverride.required = overrideKey && !keepAllowed;
     $('keyHint').textContent = keepAllowed ? '留空保留；切回透传会清除。' : '仅填 Key 本身，将明文保存在本机。';
-    const coding = /^https:\/\/ark\.cn-beijing\.volces\.com\/api\/coding\/v3\/?$/.test(baseUrl.value.trim());
-    const note = $('presetNote');
-    note.classList.toggle('warning', coding);
-    note.textContent = coding ? '仅支持官方编程工具，不适用于游戏。' : '不附加 /chat/completions 或 /models。';
+  }
+  function showModelChoices(ids) {
+    const selection = model.value;
+    const savedModel = matchesSavedBase() ? current.modelOverride : '';
+    const options = document.createDocumentFragment();
+    options.append(new Option('跟随游戏（透传）', ''));
+    if (savedModel && !ids.includes(savedModel)) options.append(new Option(`${savedModel}（已保存）`, savedModel));
+    for (const id of ids) options.append(new Option(id, id));
+    model.replaceChildren(options);
+    model.value = selection;
+    if (model.selectedIndex === -1) model.value = '';
+  }
+  function resetModelList() {
+    modelListVersion++;
+    showModelChoices([]);
+    modelButton.disabled = false;
+    notice(modelNotice, '');
   }
   function fill(data) {
     current = data;
     baseUrl.value = data.upstreamBaseUrl;
-    $('keyMode').value = data.apiKeyMode;
-    $('keyOverride').value = '';
-    $('modelMode').value = data.modelMode;
-    $('modelOverride').value = data.modelOverride;
+    keyMode.value = data.apiKeyMode;
+    keyOverride.value = '';
     $('port').value = data.port;
     $('timeoutMs').value = data.timeoutMs;
-    $('gameAddress').textContent = gameAddress(data.activePort);
-    $('settingsFields').disabled = $('testButton').disabled = $('copyAddress').disabled = false;
+    $('settingsFields').disabled = $('testButton').disabled = false;
     notice($('configNotice'), data.notice, 'warning');
-    const buttons = data.presets.map(preset => {
-      const button = node('button', 'button subtle', preset.name.split(' · ')[0]);
-      button.type = 'button';
-      button.title = preset.name;
-      button.addEventListener('click', () => { baseUrl.value = preset.url; $('keyOverride').value = ''; modes(); });
-      return button;
-    });
-    $('presets').replaceChildren(...buttons);
-    modes();
+    resetModelList();
+    model.value = data.modelOverride;
+    updateKeyField();
   }
   function saveFeedback(text, error = false) {
     $('saveNotice').textContent = text;
     $('saveNotice').classList.toggle('error', error);
   }
-  $('keyMode').addEventListener('change', modes);
-  $('modelMode').addEventListener('change', modes);
-  baseUrl.addEventListener('input', modes);
-  $('copyAddress').addEventListener('click', () => copy(gameAddress(current.activePort), $('copyAddress')));
+  keyMode.addEventListener('change', () => { updateKeyField(); resetModelList(); });
+  baseUrl.addEventListener('input', () => { updateKeyField(); resetModelList(); });
+  keyOverride.addEventListener('input', resetModelList);
+  testKey.addEventListener('input', resetModelList);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     $('saveConfig').disabled = true;
     saveFeedback('正在保存…');
     try {
+      const modelOverride = model.value;
       const data = await api('/admin/config', 'PUT', {
-        upstreamBaseUrl: baseUrl.value, apiKeyMode: $('keyMode').value, apiKeyOverride: $('keyOverride').value,
-        modelMode: $('modelMode').value, modelOverride: $('modelOverride').value,
+        upstreamBaseUrl: baseUrl.value, apiKeyMode: keyMode.value, apiKeyOverride: keyOverride.value,
+        modelMode: modelOverride ? 'override' : 'passthrough', modelOverride,
         port: Number($('port').value), timeoutMs: Number($('timeoutMs').value),
       });
       fill(data);
@@ -640,12 +652,40 @@ function runSettings() {
     } catch (error) { saveFeedback(error.message, true); }
     finally { $('saveConfig').disabled = false; }
   });
+  modelButton.addEventListener('click', async () => {
+    if (!baseUrl.reportValidity()) return;
+    const version = ++modelListVersion;
+    const useSavedKey = keyMode.value === 'override';
+    modelButton.disabled = true;
+    notice(modelNotice, '正在获取模型列表…');
+    try {
+      const data = await api('/admin/test', 'POST', {
+        upstreamBaseUrl: baseUrl.value, listModels: true, useSavedKey,
+        testKey: testKey.value.trim() || (useSavedKey ? keyOverride.value : ''),
+      });
+      if (version !== modelListVersion) return;
+      if (!data.reachable) throw new Error(`连接失败：${data.error}。`);
+      if (data.statusCode === 401 || data.statusCode === 403) {
+        throw new Error(`上游鉴权失败（HTTP ${data.statusCode}）。请检查覆盖 Key，或填写右侧的临时 Key。`);
+      }
+      if (data.statusCode < 200 || data.statusCode >= 300) throw new Error(`上游返回 HTTP ${data.statusCode}。`);
+      if (data.modelError) throw new Error(data.modelError);
+      if (!Array.isArray(data.models)) throw new Error('网关未返回模型列表，请重启网关后重试。');
+      showModelChoices(data.models);
+      if (data.models.length) notice(modelNotice, `已获取 ${data.models.length} 个模型，可在下拉框中选择。`, 'success');
+      else notice(modelNotice, '上游没有提供可选的模型。', 'warning');
+    } catch (error) {
+      if (version === modelListVersion) notice(modelNotice, error.message, 'error');
+    } finally {
+      if (version === modelListVersion) modelButton.disabled = false;
+    }
+  });
   $('testButton').addEventListener('click', async () => {
     if (!baseUrl.reportValidity()) return;
     $('testButton').disabled = true;
     notice($('testResult'), '正在连接上游…');
     try {
-      const data = await api('/admin/test', 'POST', { upstreamBaseUrl: baseUrl.value, testKey: $('testKey').value });
+      const data = await api('/admin/test', 'POST', { upstreamBaseUrl: baseUrl.value, testKey: testKey.value });
       if (!data.reachable) notice($('testResult'), `连接失败：${data.error}（${data.durationMs} ms）`, 'error');
       else {
         const ok = data.statusCode >= 200 && data.statusCode < 300;
@@ -655,7 +695,7 @@ function runSettings() {
         notice($('testResult'), `HTTP ${data.statusCode} · ${data.durationMs} ms · ${explanation}`, ok ? 'success' : 'warning');
       }
     } catch (error) { notice($('testResult'), error.message, 'error'); }
-    finally { $('testKey').value = ''; $('testButton').disabled = false; }
+    finally { testKey.value = ''; $('testButton').disabled = false; }
   });
   api('/admin/config').then(fill).catch(error => notice($('configNotice'), `无法读取配置：${error.message}`, 'error'));
 }

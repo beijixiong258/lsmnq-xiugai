@@ -1,5 +1,5 @@
 {
-  "upstreamBaseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+  "upstreamBaseUrl": "",
   "apiKeyOverride": "",
   "modelOverride": "",
   "port": 1145,

@@ -5,7 +5,7 @@
 ## 启动并接入游戏
 
 1. 将 [ChongzhenGateway.exe](release/ChongzhenGateway.exe) 复制到 `server.js` 所在目录后双击打开。窗口内可切换首页、监控和上游配置，关闭窗口会停止后台网关。
-2. 打开游戏的「自接 API」设置。若有协议选项，选择 OpenAI 兼容。按下表填写：
+2. 在网关的「上游配置」手动填写并保存上游 Base URL，再打开游戏的「自接 API」设置。若有协议选项，选择 OpenAI 兼容。按下表填写：
 
    | 游戏字段 | 填写内容 |
    | --- | --- |
@@ -24,14 +24,14 @@
   - **结构化 · Pretty JSON**：选择原始上行、转发上行或下行响应，展开 JSON 树。SSE 还提供解析后的事件和拼装文本。
   - **原始 · Raw**：查看原始请求方法、路径、完整 URL、头和正文，以及响应状态行、头和正文。可以复制原始上行。UTF-8 响应保留原始文本，包括 SSE 分隔和结束标记；压缩或非文本正文保留原始字节的 Base64。`Authorization`、Cookie 等敏感头保留名称、隐藏取值；转发不受脱敏影响。
   - **提示词**：查看实际转发给模型的系统提示词、开发者提示词和网关追加的阶段指令。默认渲染 Markdown，也可切换到原文。
-- **上游模型配置 `/settings`**：选预设或填写可信上游 Base URL。可设置独立的 Key 和模型覆盖，也可继续透传。保存后，新请求立即使用最新的转发配置，在途请求继续使用原设置。监听端口在下次启动时生效，重启前页面仍显示当前可用的游戏地址，重启后请同步更新游戏内的地址。手动编辑 `config.json` 后需重启。
+- **上游模型配置 `/settings`**：手动填写可信上游 Base URL。点击模型旁的「获取模型列表」，然后从下拉框选择模型。选「跟随游戏」时使用游戏传来的模型。获取列表可使用覆盖 Key 或连通性测试区的临时 Key。保存后，新请求立即使用最新的转发配置，在途请求继续使用原设置。监听端口在下次启动时生效，重启前首页显示当前可用的游戏地址，重启后请同步更新游戏内的地址。手动编辑 `config.json` 后需重启。
 - **测试上游连通性**向表单中的地址发 `GET /models`，不发对话、不启动推理。可填临时 Key，测试后不会保存；留空时不会借用已保存的 Key。`401`、`403`、`404` 也说明已收到 HTTP 响应，但不能证明 Key、路由权限或模型可用。若推理仍报错，请看请求详情中的状态和上游正文。
 
 ### 官方上游地址
 
 | 供应商 | Base URL | 说明 |
 | --- | --- | --- |
-| 豆包 · 火山方舟标准推理（默认） | `https://ark.cn-beijing.volces.com/api/v3` | 游戏推荐。官方 OpenAI 兼容对话地址为 `https://ark.cn-beijing.volces.com/api/v3/chat/completions`，使用开通了相应模型权限的方舟 API Key。 |
+| 豆包 · 火山方舟标准推理 | `https://ark.cn-beijing.volces.com/api/v3` | 官方 OpenAI 兼容对话地址为 `https://ark.cn-beijing.volces.com/api/v3/chat/completions`，使用开通了相应模型权限的方舟 API Key。 |
 | 豆包 · Coding Plan | `https://ark.cn-beijing.volces.com/api/coding/v3` | OpenAI 兼容的编程套餐专属地址。套餐权益只适用于官方支持的工具，不用于本游戏；标准推理不抵扣 Coding Plan 额度。 |
 | DeepSeek 官方 | `https://api.deepseek.com` | 使用 DeepSeek 的 Key 和模型 ID。 |
 

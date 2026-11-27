@@ -11,13 +11,9 @@ const HOST = '127.0.0.1';
 const DEFAULT_PORT = 1145;
 const DESKTOP = process.argv.includes('--desktop');
 const CONFIG_FILE = path.join(ROOT, 'config.json');
-const PRESETS = [
-  { name: '豆包火山方舟 · 标准推理', url: 'https://ark.cn-beijing.volces.com/api/v3' },
-  { name: '豆包 Coding Plan · 仅限官方支持的工具', url: 'https://ark.cn-beijing.volces.com/api/coding/v3' },
-  { name: 'DeepSeek 官方 API', url: 'https://api.deepseek.com' },
-];
 const BODY_LIMIT = 64 * 1024 * 1024;
 const ADMIN_LIMIT = 16 * 1024;
+const MODEL_LIST_LIMIT = 4 * 1024 * 1024;
 const hop = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
 const files = {
   '/': ['index.html', 'text/html'],
@@ -57,7 +53,7 @@ function validateKey(value) {
 
 function validateConfig(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw problem(400, '配置必须是 JSON 对象。');
-  const upstreamBaseUrl = validateBase(input.upstreamBaseUrl);
+  const upstreamBaseUrl = input.upstreamBaseUrl === '' ? '' : validateBase(input.upstreamBaseUrl);
   const apiKeyOverride = validateKey(input.apiKeyOverride ?? '');
   if (typeof input.modelOverride !== 'string' || input.modelOverride.length > 512) throw problem(400, '模型名称必须是 512 字符以内的文本。');
   if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) throw problem(400, '监听端口必须是 1 至 65535 的整数。');
@@ -84,7 +80,6 @@ function publicConfig() {
     ...rest, activePort, hasApiKeyOverride: Boolean(apiKeyOverride),
     apiKeyMode: apiKeyOverride ? 'override' : 'passthrough',
     modelMode: config.modelOverride ? 'override' : 'passthrough',
-    presets: PRESETS,
     notice: activePort === config.port ? '' : `当前监听 ${activePort}。重启网关后将使用端口 ${config.port}，届时请更新游戏 API 地址。`,
   };
 }
@@ -238,6 +233,7 @@ async function proxy(req, res, route) {
   const now = performance.now();
   const startedAt = new Date().toISOString();
   const settings = config;
+  if (!settings.upstreamBaseUrl) throw problem(503, '请先在上游配置中填写并保存 Base URL。');
   const target = endpoint(settings.upstreamBaseUrl, route);
   checkSelf(settings.upstreamBaseUrl, activePort);
   const originalBytes = await readBytes(req, BODY_LIMIT);
@@ -311,15 +307,34 @@ async function testUpstream(req, res) {
   const input = await readJson(req);
   const base = validateBase(input.upstreamBaseUrl);
   checkSelf(base, activePort);
-  const key = validateKey(input.testKey ?? '');
+  const listModels = input.listModels === true;
+  const useSavedKey = listModels && input.useSavedKey === true && base === config.upstreamBaseUrl;
+  const key = validateKey(input.testKey ?? '') || (useSavedKey ? config.apiKeyOverride : '');
   const target = endpoint(base, { pathname: '/models', search: '' });
   const now = performance.now();
   const result = await new Promise(resolve => {
     const transport = target.protocol === 'https:' ? https : http;
-    const outgoing = transport.request(target, { method: 'GET', headers: key ? { Authorization: `Bearer ${key}` } : {} }, incoming => {
-      clearTimeout(timer);
-      resolve({ reachable: true, statusCode: incoming.statusCode });
-      incoming.destroy();
+    const outgoing = transport.request(target, { method: 'GET', headers: key ? { Authorization: `Bearer ${key}` } : {} }, async incoming => {
+      const { statusCode } = incoming;
+      const response = { reachable: true, statusCode };
+      try {
+        if (listModels && statusCode >= 200 && statusCode < 300) {
+          const bytes = await readBytes(incoming, MODEL_LIST_LIMIT);
+          const items = parseJson(describeBody(bytes, incoming.headers['content-encoding']).text)?.data;
+          if (!Array.isArray(items)) {
+            response.modelError = '上游没有返回可识别的模型列表。';
+          } else {
+            const ids = items.map(item => typeof item?.id === 'string' ? item.id.trim() : '');
+            response.models = [...new Set(ids.filter(id => id && id.length <= 512))];
+          }
+        }
+      } catch (error) {
+        response.modelError = error.status === 413 ? '上游模型列表超过 4 MiB。' : '未能完整读取上游模型列表。';
+      } finally {
+        clearTimeout(timer);
+        incoming.destroy();
+      }
+      resolve(response);
     });
     const timer = setTimeout(() => outgoing.destroy(Object.assign(new Error(), { code: 'ETIMEDOUT' })), 10000);
     outgoing.on('error', error => {
@@ -434,7 +449,7 @@ async function main() {
     config.hijackMode = validateHijackMode(hijackMode);
   } catch (error) { throw new Error(`config.json 无法加载：${error.status ? error.message : error.code || '请检查 JSON 格式'}`); }
   activePort = config.port;
-  checkSelf(config.upstreamBaseUrl, activePort);
+  if (config.upstreamBaseUrl) checkSelf(config.upstreamBaseUrl, activePort);
   monitor = await createMonitor(path.join(ROOT, 'logs'));
   try { await listen(activePort); }
   catch (error) { throw new Error(`无法在本机监听 ${activePort}（${error.code}）。请修改 config.json 中的 port。`); }
