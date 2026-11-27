@@ -1,0 +1,30 @@
+{
+  "modes": {
+    "passthrough": {
+      "world": { "mode": "passthrough" },
+      "secretary": { "mode": "passthrough" },
+      "task": { "mode": "passthrough" },
+      "unknown": { "mode": "passthrough" }
+    },
+    "optimized": {
+      "world": {
+        "mode": "replace_full",
+        "file": "世界骨架-共享前缀.txt",
+        "appendUserByPhase": { "phase1": "优化版/阶段指令-优化版-Phase1.txt" }
+      },
+      "secretary": { "mode": "passthrough" },
+      "task": { "mode": "passthrough" },
+      "unknown": { "mode": "passthrough" }
+    },
+    "dictator": {
+      "world": {
+        "mode": "replace_full",
+        "file": "世界骨架-共享前缀.txt",
+        "appendUserByPhase": { "phase1": "独裁版/阶段指令-独裁版-Phase1.txt" }
+      },
+      "secretary": { "mode": "passthrough" },
+      "task": { "mode": "passthrough" },
+      "unknown": { "mode": "passthrough" }
+    }
+  }
+}

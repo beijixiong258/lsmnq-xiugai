@@ -1,0 +1,8 @@
+{
+  "upstreamBaseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+  "apiKeyOverride": "",
+  "modelOverride": "",
+  "port": 1145,
+  "timeoutMs": 300000,
+  "hijackMode": "passthrough"
+}

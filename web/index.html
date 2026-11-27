@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>白龙娘陪你玩游戏</title>
+  <link rel="icon" href="/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand"><img class="brand-mark" src="/logo.webp" width="42" height="42" alt=""><span>白龙娘陪你玩游戏</span></a>
+      <nav aria-label="主导航">
+        <a id="navHome" href="/"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m2.5 9 7.5-6 7.5 6M4.5 8v8.5h11V8m-7 8.5v-5h3v5"/></svg>首页</a>
+        <a id="navMonitor" href="/monitor"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 10h4l2-5 3.5 10 2-5H18"/></svg>监控</a>
+        <a id="navSettings" href="/settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 6h4m4 0h6M3 14h8m4 0h2M7 3.5v5m8 3v5"/></svg>上游配置</a>
+      </nav>
+      <span class="connection" id="connection" role="status">连接中</span>
+    </div>
+  </header>
+
+  <main class="home" id="homePage" hidden>
+    <img class="home-art" src="/home-bg.webp" width="1672" height="941" alt="" loading="lazy">
+    <div class="home-inner">
+      <section class="home-card" aria-labelledby="homeTitle">
+        <h1 id="homeTitle">网关控制台</h1>
+        <div class="home-field">
+          <h2>游戏 API 地址</h2>
+          <div class="address-row home-address">
+            <code class="address" id="homeAddress">http://127.0.0.1:1145/v1</code>
+            <button class="button subtle" id="copyHomeAddress" type="button" disabled>复制</button>
+          </div>
+        </div>
+        <div class="home-field home-mode">
+          <h2 id="homeModeTitle">当前模式</h2>
+          <fieldset id="homeModeSwitch" class="segments mode-switch" aria-labelledby="homeModeTitle" disabled>
+            <button type="button" value="passthrough" aria-pressed="false">透传</button>
+            <button type="button" value="optimized" aria-pressed="false">优化</button>
+            <button type="button" value="dictator" aria-pressed="false">独裁</button>
+          </fieldset>
+        </div>
+        <p id="modeError" class="notice error" role="alert" hidden></p>
+        <div class="home-actions">
+          <a class="button primary" href="/monitor">实时监控</a>
+          <a class="button subtle" href="/settings">上游配置</a>
+        </div>
+        <dl class="home-mode-guide" aria-label="模式说明">
+          <dt>透传</dt><dd>原样转发游戏的提示词。</dd>
+          <dt>优化</dt><dd>第一阶段按历史条件、资源和各方利益客观推演。</dd>
+          <dt>独裁</dt><dd>第一阶段优先落实玩家诏令，放宽时代和资源限制。</dd>
+        </dl>
+      </section>
+    </div>
+  </main>
+
+  <main class="shell" id="monitorPage" hidden>
+    <div class="page-heading">
+      <h1>实时监控</h1>
+      <a class="endpoint" href="/settings"><span>游戏 API</span><code id="dashboardAddress">—</code><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></a>
+    </div>
+    <p id="monitorWarning" class="notice warning" role="status" hidden></p>
+    <div class="monitor-grid">
+      <aside class="panel stream" aria-label="实时请求流">
+        <div class="panel-head">
+          <div class="stream-title"><h2>请求流</h2><span id="logCount" class="log-count">…</span></div>
+          <button id="clearLogs" class="button subtle danger" type="button">清空</button>
+        </div>
+        <div class="filters">
+          <div class="search-field">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8.5" cy="8.5" r="4.5"/><path d="m12 12 4 4"/></svg>
+            <input id="query" type="search" placeholder="搜索关键词" aria-label="关键词搜索" title="搜索玩家摘要、模型、角色或路径" maxlength="250">
+          </div>
+          <select id="roleFilter" aria-label="角色筛选">
+            <option value="">全部角色</option><option value="world">明末世界推演官</option><option value="secretary">皇帝秘书</option>
+            <option value="task">任务管理系统</option><option value="unknown">其他／未知角色</option>
+          </select>
+        </div>
+        <ul id="logList" class="log-list" aria-label="请求列表"></ul>
+        <div class="pagination" id="pagination" hidden><button id="prevPage" class="button subtle" type="button">上一页</button><span id="pageNumber"></span><button id="nextPage" class="button subtle" type="button">下一页</button></div>
+      </aside>
+      <section class="panel inspector" aria-label="请求详情">
+        <div class="empty" id="detailEmpty">
+          <span class="empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor"><path d="M25 9a14 14 0 1 0 14 20A15 15 0 0 1 25 9Z"/><path d="M35 8v10m-5-5h10M14 32v6m-3-3h6"/></svg>
+          </span>
+          <h2>未选择请求</h2>
+        </div>
+        <div id="detail" hidden>
+          <div class="detail-head">
+            <div class="badges" id="detailBadges"></div>
+            <h2 id="detailTitle"></h2>
+            <p id="detailSubtitle" class="muted target"></p>
+          </div>
+          <div class="detail-controls">
+            <div class="tabs" role="group" aria-label="详情视角">
+              <button class="tab" type="button" data-tab="pretty">结构化 JSON</button>
+              <button class="tab" type="button" data-tab="raw">原始报文</button>
+              <button class="tab" type="button" data-tab="prompt">提示词</button>
+            </div>
+            <div id="prettyToolbar" class="toolbar" hidden>
+              <div class="segments" role="group" aria-label="数据方向">
+                <button type="button" data-part="original">原始上行</button><button type="button" data-part="forwarded">转发上行</button><button type="button" data-part="response">下行响应</button>
+              </div>
+              <div class="actions"><button class="button subtle" id="treeExpand" type="button">全部展开</button><button class="button subtle" id="treeCollapse" type="button">全部折叠</button></div>
+            </div>
+            <div id="promptToolbar" class="toolbar" hidden>
+              <div class="segments" role="group" aria-label="提示词格式">
+                <button type="button" data-format="markdown">渲染</button><button type="button" data-format="plain">原文</button>
+              </div>
+            </div>
+          </div>
+          <div id="detailContent" class="detail-content"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <main class="shell" id="settingsPage" hidden>
+    <div class="page-heading"><h1>上游配置</h1></div>
+    <p id="configNotice" class="notice warning" role="status" hidden></p>
+    <div class="settings-grid">
+      <form id="settingsForm" class="panel settings-panel" aria-labelledby="relayTitle">
+        <div class="panel-head"><h2 id="relayTitle">转发设置</h2></div>
+        <fieldset id="settingsFields" disabled>
+          <label for="upstreamBaseUrl">上游 Base URL</label>
+          <input id="upstreamBaseUrl" type="url" required maxlength="1000" placeholder="https://ark.cn-beijing.volces.com/api/v3" aria-describedby="presetNote" spellcheck="false">
+          <div id="presets" class="presets" role="group" aria-label="上游预设"></div>
+          <p id="presetNote" class="hint"></p>
+          <div class="form-row">
+            <div class="field"><label for="keyMode">API Key 策略</label><select id="keyMode"><option value="passthrough">透传</option><option value="override">覆盖</option></select></div>
+            <div class="field"><label for="modelMode">模型策略</label><select id="modelMode"><option value="passthrough">透传</option><option value="override">覆盖</option></select></div>
+          </div>
+          <div id="keyField" class="field" hidden><label for="keyOverride">覆盖 API Key</label><input id="keyOverride" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="keyHint" spellcheck="false"><p id="keyHint" class="hint"></p></div>
+          <div id="modelField" class="field" hidden><label for="modelOverride">覆盖模型</label><input id="modelOverride" maxlength="512" placeholder="模型 ID 或推理接入点 ID" spellcheck="false"></div>
+          <div class="form-row">
+            <div class="field"><label for="port">监听端口</label><input id="port" type="number" min="1" max="65535" step="1" required aria-describedby="portHint"><p id="portHint" class="hint">保存并重启网关后生效，届时请更新游戏地址。</p></div>
+            <div class="field"><label for="timeoutMs">请求时限（毫秒）</label><input id="timeoutMs" type="number" min="1000" max="3600000" step="1" required></div>
+          </div>
+          <div class="settings-actions"><button id="saveConfig" class="button primary" type="submit">保存</button><span id="saveNotice" class="feedback" role="status"></span></div>
+        </fieldset>
+      </form>
+      <div class="settings-side">
+        <section class="panel settings-panel" aria-labelledby="addressTitle">
+          <div class="panel-head"><h2 id="addressTitle">游戏 API 地址</h2></div>
+          <div class="side-body address-row"><code class="address" id="gameAddress">—</code><button class="button subtle" id="copyAddress" type="button" disabled>复制地址</button></div>
+        </section>
+        <section class="panel settings-panel" aria-labelledby="testTitle">
+          <div class="panel-head"><h2 id="testTitle">连通性测试</h2></div>
+          <div class="side-body">
+            <label for="testKey">临时 Key <span class="hint">（选填，不保存）</span></label><input id="testKey" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
+            <button class="button" id="testButton" type="button" disabled>测试 /models</button>
+            <p id="testResult" class="notice" role="status" hidden></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <noscript>请启用 JavaScript。</noscript>
+</body>
+</html>
