@@ -4,7 +4,7 @@
 
 ## 启动并接入游戏
 
-1. 把 `ChongzhenGateway.exe` 和 `prompts` 文件夹放在同一目录，保留 `prompts` 下的子目录结构。
+1. 下载 `ChongzhenGateway.exe` 和 `prompts.zip`。解压后，把 `prompts` 文件夹放到 EXE 旁边，保留子目录结构。[Windows Release](https://github.com/beijixiong258/lsmnq-xiugai/releases/tag/windows)
 2. 双击 `ChongzhenGateway.exe` 打开网关。窗口内可切换首页、监控和上游配置，关闭窗口会停止后台网关。
 3. 在网关的「上游配置」手动填写并保存上游 Base URL，再打开游戏的「自接 API」设置。若有协议选项，选择 OpenAI 兼容。按下表填写：
 
@@ -47,9 +47,9 @@
 | --- | --- |
 | 透传 `passthrough`（默认） | 不改写提示词。 |
 | 优化 `optimized` | 明末世界推演官使用共享世界骨架，Phase 1 的最后一条玩家消息追加优化版阶段指令。 |
-| 独裁 `dictator` | 替换系统消息的背景前言，保留数据库附录、示例与执行契约。各阶段共用意图规则，Phase 1 追加规划指令，Phase 3 追加报告规则。 |
+| 独裁 `dictator` | 替换系统消息的背景前言，保留数据库附录和执行契约。各阶段共用意图规则，Phase 1 追加规划指令，Phase 3 追加报告规则。 |
 
-世界推演官须同时具备系统消息的「你是明末世界推演官」与 `# Harness Agent 能力契约`、非空 `tools`，以及玩家消息的 `Harness 稳定前缀锚点`。阶段取自最后一条玩家消息。Phase 1 修复和 Phase 2 不追加阶段指令。皇帝秘书和任务管理系统保持透传。
+世界推演官须同时具备系统消息的「你是明末世界推演官」与 `# Harness Agent 能力契约`、非空 `tools`，以及玩家消息的 `Harness 稳定前缀锚点`。阶段取自最后一条玩家消息。Phase 1 修复和 Phase 2 不追加阶段指令。皇帝秘书始终透传。独裁模式下，网关会在本地应答任务管理请求，将识别出的历史任务判为可完成，并裁减君臣对话中的部分数据表和历史消息。
 
 桌面 EXE 内置三档规则，从旁边的 `prompts/` 加载提示词。修改提示词文件后，新请求会读取更新后的内容。源码运行时可编辑 `rules.json` 的 `modes`，支持 `patch`、`replace_full`、`replace_before_marker` 和 `appendUserByPhase`。
 
@@ -57,5 +57,5 @@
 
 - 桌面版将完整会话和响应写到 `%LOCALAPPDATA%\ChongzhenGateway\logs\requests.jsonl`，重启可继续查询。日志不会自动轮换，需要时在看板上点击「清空记录」。清空前已开始的请求可以继续转发，但不会补写回日志。日志不做正文脱敏，不要公开分享日志或包含个人信息的原始视图。
 - 默认配置的上游 Base URL、覆盖 Key 和覆盖模型名为空。桌面版将从界面保存的设置写入当前 Windows 用户的注册表。主动开启 Key 覆盖并保存时，覆盖 Key 以明文保存在本机设置中，配置接口不会回显。切换不同上游地址时，如仍要覆盖 Key，必须重新填写。只向可信上游转发真实游戏 Key，建议使用 HTTPS。
-- 支持本机 `POST /chat/completions` 及 `GET /models`（两者也可加 `/v1`）。本机页面及接口不接受跨站网页请求。请勿使用端口转发或反向代理把看板暴露到公网。
+- 支持本机 `POST /chat/completions` 及 `GET /models`（两者也可加 `/v1`）。请勿使用端口转发或反向代理把看板暴露到公网。
 - 请求体上限为 64 MiB；上游响应边转发边旁路缓存，结束后写盘。请求时限为整个上游请求的总时限；若已在流式输出，超时只能中断连接并在看板记录原因。模型可能生成很长的响应，注意本机内存和磁盘空间。
