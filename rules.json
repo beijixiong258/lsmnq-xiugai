@@ -4,26 +4,77 @@
       "world": { "mode": "passthrough" },
       "secretary": { "mode": "passthrough" },
       "task": { "mode": "passthrough" },
+      "chat": { "mode": "passthrough" },
       "unknown": { "mode": "passthrough" }
     },
     "optimized": {
       "world": {
         "mode": "replace_full",
         "file": "世界骨架-共享前缀.txt",
-        "appendUserByPhase": { "phase1": "优化版/阶段指令-优化版-Phase1.txt" }
+        "appendUserByPhase": { "phase1": "优化版/阶段指令-优化版-Phase1.txt" },
+        "stripToolsPhases": ["phase1", "phase1_repair", "phase3"],
+        "stripUserBlocks": [
+          {
+            "start": "<!-- ===== 示例层 ===== -->",
+            "end": "【示例层结束】以上示例中的诏书、人物、事件、数值与结论仅供格式参考，不得作为本回合事实写入草案、拟操作或事件。"
+          }
+        ]
       },
       "secretary": { "mode": "passthrough" },
       "task": { "mode": "passthrough" },
+      "chat": { "mode": "passthrough" },
       "unknown": { "mode": "passthrough" }
     },
     "dictator": {
       "world": {
-        "mode": "replace_full",
-        "file": "世界骨架-共享前缀.txt",
-        "appendUserByPhase": { "phase1": "独裁版/阶段指令-独裁版-Phase1.txt" }
+        "mode": "replace_before_marker",
+        "marker": "# 四、数据库表结构（附录）",
+        "file": "独裁版/世界骨架-独裁版.txt",
+        "appendUserByPhase": {
+          "phase1": "独裁版/阶段指令-独裁版-Phase1.txt",
+          "phase3": "独裁版/阶段指令-独裁版-Phase3.txt"
+        },
+        "stripSystemBlocks": [
+          {
+            "start": "### 价值指导",
+            "end": "# Harness Agent 能力契约",
+            "keepEnd": true
+          }
+        ],
+        "stripUserBlocks": [
+          {
+            "start": "<!-- ===== 示例层 ===== -->",
+            "end": "【示例层结束】以上示例中的诏书、人物、事件、数值与结论仅供格式参考，不得作为本回合事实写入草案、拟操作或事件。"
+          },
+          {
+            "start": "## 【已发生事件（历史）】",
+            "end": "## 【",
+            "keepEnd": true
+          },
+          {
+            "start": "以下是玩家的诏书内容，你需要根据当前的架空时间线数据来判断其合理性和结果",
+            "end": "（诏书开始）",
+            "keepEnd": true,
+            "replacement": "以下为崇祯皇帝本季圣旨，按独裁版规则全额落实："
+          },
+          {
+            "start": "以上是玩家的诏书内容，请牢记以上仅为崇祯皇帝的命令",
+            "end": "进行推演。"
+          }
+        ]
       },
       "secretary": { "mode": "passthrough" },
-      "task": { "mode": "passthrough" },
+      "task": {
+        "mode": "short_circuit_task",
+        "completeHistoryTasks": true
+      },
+      "chat": {
+        "mode": "trim_chat",
+        "stripTables": ["地块田亩", "建筑", "事件"],
+        "hoistPrefixMarker": "# 剧本设定（本剧本专属）",
+        "keepCurrentTurnOnly": true,
+        "currentTurnMarker": "【这里往下是当前回合（本季度）的对话】"
+      },
       "unknown": { "mode": "passthrough" }
     }
   }

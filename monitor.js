@@ -3,6 +3,14 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { textFrom } = require('./rules');
 
+const decompressors = new Map([
+  ['gzip', zlib.gunzipSync],
+  ['x-gzip', zlib.gunzipSync],
+  ['br', zlib.brotliDecompressSync],
+  ['deflate', zlib.inflateSync],
+  ['zstd', zlib.zstdDecompressSync],
+]);
+
 function maskHeaders(raw) {
   const hidden = /authorization|cookie|(^|-)(?:api-?key|access-?token|auth-?token|secret)(?:-|$)/i;
   const result = [];
@@ -19,8 +27,8 @@ function describeBody(buffer, encodingHeader) {
     if (encoding.toLowerCase() !== 'identity') body.wireBase64 = buffer.toString('base64');
     for (const coding of encoding.toLowerCase().split(',').map(s => s.trim()).filter(Boolean).reverse()) {
       if (coding === 'identity') continue;
-      const decompress = { gzip: zlib.gunzipSync, 'x-gzip': zlib.gunzipSync, br: zlib.brotliDecompressSync, deflate: zlib.inflateSync }[coding];
-      if (!decompress || !Object.hasOwn({ gzip: true, 'x-gzip': true, br: true, deflate: true }, coding)) throw new Error('编码不支持');
+      const decompress = decompressors.get(coding);
+      if (!decompress) throw new Error('编码不支持');
       decoded = decompress(decoded, { maxOutputLength: 128 * 1024 * 1024 });
     }
     body.text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(decoded);
@@ -83,6 +91,23 @@ function responseView(body, contentType) {
     details = { format: payload !== null || /\bjson\b/i.test(contentType || '') ? 'json' : body.bytes ? 'text' : 'empty' };
   }
   return { ...details, assembled: [...choices.values()].sort((a, b) => a.index - b.index) };
+}
+
+function restoreZstdResponse(record) {
+  const response = record.response;
+  const body = response?.body;
+  if (!zlib.zstdDecompressSync || body?.text !== null || typeof body.wireBase64 !== 'string'
+      || !/(?:^|,)\s*zstd\s*(?:,|$)/i.test(body.encoding)) return record;
+
+  const bytes = Buffer.from(body.wireBase64, 'base64');
+  if (!bytes.length || bytes.length !== body.bytes) return record;
+  const decoded = describeBody(bytes, body.encoding);
+  if (decoded.text === null) return record;
+
+  const view = responseView(decoded, response.contentType);
+  Object.assign(response, { body: decoded }, view);
+  record.responseType = view.format;
+  return record;
 }
 
 function summary(record) {
@@ -203,7 +228,7 @@ async function createMonitor(dir) {
             if (!bytesRead) throw new Error('日志条目不完整。');
             pos += bytesRead;
           }
-          return JSON.parse(buffer.toString('utf8'));
+          return restoreZstdResponse(JSON.parse(buffer.toString('utf8')));
         } finally { await handle.close(); }
       });
     },

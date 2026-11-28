@@ -2,6 +2,7 @@ const http = require('node:http');
 const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { roles, textFrom, identify, createRules } = require('./rules');
 const { maskHeaders, describeBody, parseJson, responseView, createMonitor } = require('./monitor');
@@ -10,7 +11,9 @@ const ROOT = __dirname;
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 1145;
 const DESKTOP = process.argv.includes('--desktop');
+const DESKTOP_EXE = DESKTOP ? process.env.CHONGZHEN_GATEWAY_DESKTOP_EXE : undefined;
 const CONFIG_FILE = path.join(ROOT, 'config.json');
+const LOG_DIR = path.join(DESKTOP_EXE ? process.env.CHONGZHEN_GATEWAY_USER_DATA : ROOT, 'logs');
 const BODY_LIMIT = 64 * 1024 * 1024;
 const ADMIN_LIMIT = 16 * 1024;
 const MODEL_LIST_LIMIT = 4 * 1024 * 1024;
@@ -24,7 +27,7 @@ const files = {
   '/logo.webp': ['logo.webp', 'image/webp'],
   '/home-bg.webp': ['home-bg.webp', 'image/webp'],
 };
-const applyRules = createRules(ROOT);
+const applyRules = createRules(ROOT, path.join(DESKTOP_EXE ? path.dirname(DESKTOP_EXE) : ROOT, 'prompts'));
 let config;
 let monitor;
 let activePort;
@@ -66,7 +69,22 @@ function validateHijackMode(mode) {
   return mode;
 }
 
+function desktopSettings(command, input) {
+  return execFileSync(DESKTOP_EXE, [command], { input, encoding: 'utf8', windowsHide: true, timeout: 5000, stdio: 'pipe' });
+}
+
+function readConfig() {
+  if (DESKTOP_EXE) {
+    return desktopSettings('--read-settings') || fs.readFileSync(path.join(ROOT, 'config.example.json'), 'utf8');
+  }
+  return fs.readFileSync(CONFIG_FILE, 'utf8');
+}
+
 function writeConfig(next) {
+  if (DESKTOP_EXE) {
+    desktopSettings('--write-settings', JSON.stringify(next));
+    return;
+  }
   const temporary = `${CONFIG_FILE}.${randomUUID()}.tmp`;
   try {
     fs.writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
@@ -229,22 +247,102 @@ function relay(req, res, target, headers, body, timeoutMs) {
   });
 }
 
+function respondShortCircuit(req, res, model, stream, content) {
+  const completionId = `chatcmpl-${randomUUID().replace(/-/g, '')}`;
+  const created = Math.floor(Date.now() / 1000);
+  const outHeaders = stream
+    ? { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+    : { ...jsonHeaders };
+  if (req.headers.origin) {
+    outHeaders['access-control-allow-origin'] = req.headers.origin;
+    outHeaders['access-control-allow-credentials'] = 'true';
+    outHeaders['vary'] = outHeaders['vary'] ? `${outHeaders['vary']}, Origin` : 'Origin';
+  }
+  let bytes;
+  if (stream) {
+    const chunk1 = {
+      id: completionId, object: 'chat.completion.chunk', created, model,
+      choices: [{ index: 0, delta: { role: 'assistant', content }, logprobs: null, finish_reason: null }],
+    };
+    const chunk2 = {
+      id: completionId, object: 'chat.completion.chunk', created, model,
+      choices: [{ index: 0, delta: {}, logprobs: null, finish_reason: 'stop' }],
+    };
+    bytes = Buffer.from(`data: ${JSON.stringify(chunk1)}\n\ndata: ${JSON.stringify(chunk2)}\n\ndata: [DONE]\n\n`);
+  } else {
+    bytes = Buffer.from(JSON.stringify({
+      id: completionId, object: 'chat.completion', created, model,
+      choices: [{ index: 0, message: { role: 'assistant', content }, logprobs: null, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+    }));
+  }
+  outHeaders['Content-Length'] = bytes.length;
+  res.writeHead(200, outHeaders);
+  res.end(bytes);
+  const body = describeBody(bytes, 'identity');
+  const response = {
+    source: 'gateway', statusCode: 200, statusMessage: http.STATUS_CODES[200], httpVersion: req.httpVersion,
+    headers: maskHeaders(flatten(outHeaders)), contentType: outHeaders['Content-Type'], trailers: [], body,
+  };
+  Object.assign(response, responseView(body, response.contentType));
+  return { response, error: '', statusCode: 200 };
+}
+
 async function proxy(req, res, route) {
   const now = performance.now();
   const startedAt = new Date().toISOString();
   const settings = config;
-  if (!settings.upstreamBaseUrl) throw problem(503, '请先在上游配置中填写并保存 Base URL。');
-  const target = endpoint(settings.upstreamBaseUrl, route);
-  checkSelf(settings.upstreamBaseUrl, activePort);
   const originalBytes = await readBytes(req, BODY_LIMIT);
   const originalBody = describeBody(originalBytes, req.headers['content-encoding']);
   const original = parseJson(originalBody.text);
   const object = original && typeof original === 'object' && !Array.isArray(original);
   const identity = identify(original);
-  let { body: toSend, result: rule } = applyRules(original, identity, settings.hijackMode);
+  let { body: toSend, result: rule, shortCircuit } = applyRules(original, identity, settings.hijackMode);
   const modelOverride = Boolean(object && settings.modelOverride && original.model !== settings.modelOverride);
   if (modelOverride) toSend = { ...toSend, model: settings.modelOverride };
-  const bodyChanged = rule.changed || modelOverride;
+  if (shortCircuit) {
+    const model = typeof toSend?.model === 'string' && toSend.model ? toSend.model : 'gateway-local';
+    const player = Array.isArray(original?.messages) ? [...original.messages].reverse().find(msg => msg?.role === 'user') : null;
+    const brief = textFrom(player?.content).replace(/\s+/g, ' ').trim();
+    const record = {
+      id: randomUUID(), startedAt, role: roles[identity.role], roleId: identity.role, phase: identity.phase || '',
+      summary: brief ? brief.slice(0, 180) : `${req.method} ${route.pathname}${player ? ' · 非文本玩家消息' : ''}`,
+      model, modelOverride, keyOverride: false,
+      hijackMode: settings.hijackMode, mode: rule.mode, changed: rule.changed, rule, statusCode: null, durationMs: null, state: 'pending', target: 'local://short-circuit',
+      response: null, responseType: null, error: '',
+      original: { method: req.method, target: req.url, url: `http://${req.headers.host}${req.url}`, httpVersion: req.httpVersion,
+        headers: maskHeaders(req.rawHeaders), body: originalBody },
+      forwarded: { method: req.method, url: 'local://short-circuit', headers: [], sameBody: true, body: null },
+    };
+    const version = monitor.begin(record);
+    const outcome = respondShortCircuit(req, res, model, Boolean(original?.stream), shortCircuit.content);
+    Object.assign(record, outcome, {
+      state: 'done',
+      responseType: outcome.response?.format ?? null,
+      durationMs: Math.round(performance.now() - now),
+      endedAt: new Date().toISOString(),
+    });
+    await monitor.finish(record, version);
+    return;
+  }
+  if (!settings.upstreamBaseUrl) throw problem(503, '请先在上游配置中填写并保存 Base URL。');
+  const target = endpoint(settings.upstreamBaseUrl, route);
+  checkSelf(settings.upstreamBaseUrl, activePort);
+  const isDeepSeek = target.hostname === 'deepseek.com' || target.hostname.endsWith('.deepseek.com') ||
+    (typeof toSend?.model === 'string' && toSend.model.toLowerCase().includes('deepseek'));
+  const toolChoiceCompat = Boolean(
+    object && isDeepSeek && toSend && Object.hasOwn(toSend, 'tool_choice') &&
+    toSend.tool_choice !== 'auto' && toSend.tool_choice !== 'none'
+  );
+  const thinkingOff = Boolean(object && isDeepSeek && toSend && toSend.thinking?.type !== 'disabled');
+  if (toolChoiceCompat || thinkingOff) {
+    toSend = {
+      ...toSend,
+      ...(toolChoiceCompat ? { tool_choice: 'auto' } : {}),
+      ...(thinkingOff ? { thinking: { type: 'disabled' } } : {}),
+    };
+  }
+  const bodyChanged = rule.changed || modelOverride || toolChoiceCompat || thinkingOff;
   const outBytes = bodyChanged ? Buffer.from(JSON.stringify(toSend)) : originalBytes;
   const headers = forwardedHeaders(req.headers);
   delete headers.host;
@@ -442,17 +540,23 @@ if (DESKTOP) {
 
 async function main() {
   try {
-    const input = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8').replace(/^\uFEFF/, ''));
+    const input = JSON.parse(readConfig().replace(/^\uFEFF/, ''));
     if (input && input.port === undefined) input.port = DEFAULT_PORT;
     config = validateConfig(input);
     const { hijackMode = 'passthrough' } = input;
     config.hijackMode = validateHijackMode(hijackMode);
-  } catch (error) { throw new Error(`config.json 无法加载：${error.status ? error.message : error.code || '请检查 JSON 格式'}`); }
+  } catch (error) {
+    const detail = error.status ? error.message : error.code || (DESKTOP_EXE ? '请检查 Windows 用户设置。' : '请检查 JSON 格式。');
+    throw new Error(`${DESKTOP_EXE ? '网关配置' : 'config.json'} 无法加载：${detail}`);
+  }
   activePort = config.port;
   if (config.upstreamBaseUrl) checkSelf(config.upstreamBaseUrl, activePort);
-  monitor = await createMonitor(path.join(ROOT, 'logs'));
+  monitor = await createMonitor(LOG_DIR);
   try { await listen(activePort); }
-  catch (error) { throw new Error(`无法在本机监听 ${activePort}（${error.code}）。请修改 config.json 中的 port。`); }
+  catch (error) {
+    const advice = DESKTOP_EXE ? '若端口已被占用，请释放端口后重启网关。' : '请修改 config.json 中的 port。';
+    throw new Error(`无法在本机监听 ${activePort}（${error.code}）。${advice}`);
+  }
   const address = `http://${HOST}:${activePort}`;
   console.log(`\n白龙娘陪你玩游戏\n  首页：${address}/\n  实时监控：${address}/monitor\n  上游配置：${address}/settings\n  游戏 API：${address}/v1\n  ${DESKTOP ? '关闭桌面窗口停止。' : '按 Ctrl+C 停止。'}\n`);
   if (DESKTOP) console.log(`@CHONGZHEN_PORT ${activePort}`);

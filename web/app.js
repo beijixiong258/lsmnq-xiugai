@@ -581,7 +581,7 @@ function runSettings() {
   const baseUrl = $('upstreamBaseUrl');
   const keyMode = $('keyMode');
   const keyOverride = $('keyOverride');
-  const testKey = $('testKey');
+  const modelListKey = $('modelListKey');
   const model = $('modelOverride');
   const modelButton = $('getModels');
   const modelNotice = $('modelListNotice');
@@ -620,9 +620,10 @@ function runSettings() {
     baseUrl.value = data.upstreamBaseUrl;
     keyMode.value = data.apiKeyMode;
     keyOverride.value = '';
+    modelListKey.value = '';
     $('port').value = data.port;
     $('timeoutMs').value = data.timeoutMs;
-    $('settingsFields').disabled = $('testButton').disabled = false;
+    $('settingsFields').disabled = false;
     notice($('configNotice'), data.notice, 'warning');
     resetModelList();
     model.value = data.modelOverride;
@@ -635,7 +636,7 @@ function runSettings() {
   keyMode.addEventListener('change', () => { updateKeyField(); resetModelList(); });
   baseUrl.addEventListener('input', () => { updateKeyField(); resetModelList(); });
   keyOverride.addEventListener('input', resetModelList);
-  testKey.addEventListener('input', resetModelList);
+  modelListKey.addEventListener('input', resetModelList);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     $('saveConfig').disabled = true;
@@ -661,12 +662,12 @@ function runSettings() {
     try {
       const data = await api('/admin/test', 'POST', {
         upstreamBaseUrl: baseUrl.value, listModels: true, useSavedKey,
-        testKey: testKey.value.trim() || (useSavedKey ? keyOverride.value : ''),
+        testKey: modelListKey.value.trim() || (useSavedKey ? keyOverride.value : ''),
       });
       if (version !== modelListVersion) return;
       if (!data.reachable) throw new Error(`连接失败：${data.error}。`);
       if (data.statusCode === 401 || data.statusCode === 403) {
-        throw new Error(`上游鉴权失败（HTTP ${data.statusCode}）。请检查覆盖 Key，或填写右侧的临时 Key。`);
+        throw new Error(`上游鉴权失败（HTTP ${data.statusCode}）。请填写临时 Key，或检查覆盖 Key。`);
       }
       if (data.statusCode < 200 || data.statusCode >= 300) throw new Error(`上游返回 HTTP ${data.statusCode}。`);
       if (data.modelError) throw new Error(data.modelError);
@@ -679,23 +680,6 @@ function runSettings() {
     } finally {
       if (version === modelListVersion) modelButton.disabled = false;
     }
-  });
-  $('testButton').addEventListener('click', async () => {
-    if (!baseUrl.reportValidity()) return;
-    $('testButton').disabled = true;
-    notice($('testResult'), '正在连接上游…');
-    try {
-      const data = await api('/admin/test', 'POST', { upstreamBaseUrl: baseUrl.value, testKey: testKey.value });
-      if (!data.reachable) notice($('testResult'), `连接失败：${data.error}（${data.durationMs} ms）`, 'error');
-      else {
-        const ok = data.statusCode >= 200 && data.statusCode < 300;
-        let explanation = '端点可达，未验证 Key 或模型';
-        if (ok) explanation = data.attemptedWithKey ? '模型列表可访问，未验证推理' : '模型列表可访问，未验证 Key';
-        else if ([401, 403].includes(data.statusCode)) explanation = '鉴权失败或权限不足';
-        notice($('testResult'), `HTTP ${data.statusCode} · ${data.durationMs} ms · ${explanation}`, ok ? 'success' : 'warning');
-      }
-    } catch (error) { notice($('testResult'), error.message, 'error'); }
-    finally { testKey.value = ''; $('testButton').disabled = false; }
   });
   api('/admin/config').then(fill).catch(error => notice($('configNotice'), `无法读取配置：${error.message}`, 'error'));
 }

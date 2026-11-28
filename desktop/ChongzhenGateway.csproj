@@ -7,13 +7,33 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <AssemblyName>ChongzhenGateway</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+    <Content Include="../server.js;../rules.js;../monitor.js;../rules.json;../config.example.json"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../web/**/*" Link="web/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(NodeRuntimePath)/node.exe;$(NodeRuntimePath)/LICENSE" Condition="'$(NodeRuntimePath)' != ''"
+             Link="node/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(WebView2RuntimePath)/**/*" Condition="'$(WebView2RuntimePath)' != ''"
+             Link="webview2/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="RemoveUnusedWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="ValidateDesktopRuntimes" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(NodeRuntimePath)' == '' Or !Exists('$(NodeRuntimePath)/node.exe') Or !Exists('$(NodeRuntimePath)/LICENSE')"
+           Text="请通过 NodeRuntimePath 指定包含 Windows x64 node.exe 和 LICENSE 的目录。" />
+    <Error Condition="'$(WebView2RuntimePath)' == '' Or !Exists('$(WebView2RuntimePath)/msedgewebview2.exe')"
+           Text="请通过 WebView2RuntimePath 指定 Microsoft WebView2 Fixed Version x64 解压目录。" />
+  </Target>
 </Project>

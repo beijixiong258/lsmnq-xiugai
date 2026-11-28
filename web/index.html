@@ -75,7 +75,7 @@
           </div>
           <select id="roleFilter" aria-label="角色筛选">
             <option value="">全部角色</option><option value="world">明末世界推演官</option><option value="secretary">皇帝秘书</option>
-            <option value="task">任务管理系统</option><option value="unknown">其他／未知角色</option>
+            <option value="task">任务管理系统</option><option value="chat">君臣对话</option><option value="unknown">其他／未知角色</option>
           </select>
         </div>
         <ul id="logList" class="log-list" aria-label="请求列表"></ul>
@@ -120,41 +120,35 @@
 
   <main class="shell" id="settingsPage" hidden>
     <div class="page-heading"><h1>上游配置</h1></div>
-    <p id="configNotice" class="notice warning" role="status" hidden></p>
-    <div class="settings-grid">
-      <form id="settingsForm" class="panel settings-panel" aria-labelledby="relayTitle">
-        <div class="panel-head"><h2 id="relayTitle">转发设置</h2></div>
-        <fieldset id="settingsFields" disabled>
-          <label for="upstreamBaseUrl">上游 Base URL</label>
-          <input id="upstreamBaseUrl" type="url" required maxlength="1000" aria-describedby="baseHint" spellcheck="false">
-          <p id="baseHint" class="hint">填写上游服务的 Base URL，不附加 /chat/completions 或 /models。</p>
-          <div class="field">
-            <label for="modelOverride">模型</label>
-            <div class="model-picker">
-              <select id="modelOverride" aria-describedby="modelHint"><option value="">跟随游戏（透传）</option></select>
-              <button id="getModels" class="button" type="button">获取模型列表</button>
-            </div>
-            <p id="modelHint" class="hint">获取模型列表后可在下拉框中选择。</p>
-            <p id="modelListNotice" class="notice" role="status" hidden></p>
+    <form id="settingsForm" class="panel" aria-labelledby="relayTitle">
+      <div class="panel-head"><h2 id="relayTitle">转发设置</h2></div>
+      <fieldset id="settingsFields" disabled>
+        <p id="configNotice" class="notice warning" role="status" hidden></p>
+        <label for="upstreamBaseUrl">上游 Base URL</label>
+        <input id="upstreamBaseUrl" type="url" required maxlength="1000" aria-describedby="baseHint" spellcheck="false">
+        <p id="baseHint" class="hint">填写上游服务的 Base URL，不附加 /chat/completions 或 /models。</p>
+        <div class="field">
+          <label for="modelOverride">模型</label>
+          <div class="model-picker">
+            <select id="modelOverride" aria-describedby="modelHint"><option value="">跟随游戏（透传）</option></select>
+            <button id="getModels" class="button" type="button">获取模型列表</button>
           </div>
-          <div class="field"><label for="keyMode">API Key 策略</label><select id="keyMode"><option value="passthrough">透传</option><option value="override">覆盖</option></select></div>
-          <div id="keyField" class="field" hidden><label for="keyOverride">覆盖 API Key</label><input id="keyOverride" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="keyHint" spellcheck="false"><p id="keyHint" class="hint"></p></div>
-          <div class="form-row">
-            <div class="field"><label for="port">监听端口</label><input id="port" type="number" min="1" max="65535" step="1" required aria-describedby="portHint"><p id="portHint" class="hint">保存并重启网关后生效，届时请更新游戏地址。</p></div>
-            <div class="field"><label for="timeoutMs">请求时限（毫秒）</label><input id="timeoutMs" type="number" min="1000" max="3600000" step="1" required></div>
+          <p id="modelHint" class="hint">获取模型列表后可在下拉框中选择。</p>
+          <p id="modelListNotice" class="notice" role="status" hidden></p>
+          <div class="model-list-key">
+            <label for="modelListKey">临时 Key <span class="hint">（仅用于获取模型列表，不保存）</span></label>
+            <input id="modelListKey" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
           </div>
-          <div class="settings-actions"><button id="saveConfig" class="button primary" type="submit">保存</button><span id="saveNotice" class="feedback" role="status"></span></div>
-        </fieldset>
-      </form>
-      <section class="panel settings-panel" aria-labelledby="testTitle">
-        <div class="panel-head"><h2 id="testTitle">连通性测试</h2></div>
-        <div class="side-body">
-          <label for="testKey">临时 Key <span class="hint">（选填，不保存）</span></label><input id="testKey" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
-          <button class="button" id="testButton" type="button" disabled>测试 /models</button>
-          <p id="testResult" class="notice" role="status" hidden></p>
         </div>
-      </section>
-    </div>
+        <div class="field"><label for="keyMode">API Key 策略</label><select id="keyMode"><option value="passthrough">透传</option><option value="override">覆盖</option></select></div>
+        <div id="keyField" class="field" hidden><label for="keyOverride">覆盖 API Key</label><input id="keyOverride" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="keyHint" spellcheck="false"><p id="keyHint" class="hint"></p></div>
+        <div class="form-row">
+          <div class="field"><label for="port">监听端口</label><input id="port" type="number" min="1" max="65535" step="1" required aria-describedby="portHint"><p id="portHint" class="hint">保存并重启网关后生效，届时请更新游戏地址。</p></div>
+          <div class="field"><label for="timeoutMs">请求时限（毫秒）</label><input id="timeoutMs" type="number" min="1000" max="3600000" step="1" required></div>
+        </div>
+        <div class="settings-actions"><button id="saveConfig" class="button primary" type="submit">保存</button><span id="saveNotice" class="feedback" role="status"></span></div>
+      </fieldset>
+    </form>
   </main>
   <noscript>请启用 JavaScript。</noscript>
 </body>

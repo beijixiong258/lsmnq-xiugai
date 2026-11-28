@@ -4,8 +4,9 @@
 
 ## 启动并接入游戏
 
-1. 将 [ChongzhenGateway.exe](release/ChongzhenGateway.exe) 复制到 `server.js` 所在目录后双击打开。窗口内可切换首页、监控和上游配置，关闭窗口会停止后台网关。
-2. 在网关的「上游配置」手动填写并保存上游 Base URL，再打开游戏的「自接 API」设置。若有协议选项，选择 OpenAI 兼容。按下表填写：
+1. 把 `ChongzhenGateway.exe` 和 `prompts` 文件夹放在同一目录，保留 `prompts` 下的子目录结构。
+2. 双击 `ChongzhenGateway.exe` 打开网关。窗口内可切换首页、监控和上游配置，关闭窗口会停止后台网关。
+3. 在网关的「上游配置」手动填写并保存上游 Base URL，再打开游戏的「自接 API」设置。若有协议选项，选择 OpenAI 兼容。按下表填写：
 
    | 游戏字段 | 填写内容 |
    | --- | --- |
@@ -13,9 +14,11 @@
    | API Key | 填所选上游的实际 API Key，只填密钥本身，不加 `Bearer`，不要填控制台显示的资源 ID。默认由游戏发送，网关不保存。 |
    | 模型 | 填所选上游可用的精确模型 ID；火山方舟也可填自己已配置的 `ep-…` 推理接入点 ID。例如，方舟官方示例使用 `doubao-seed-2-1-pro-260915`，需先确认自己的账号可调用。 |
 
-3. 在游戏中发起一次 AI 对话。看板会先显示进行中的条目，结束后可查看完整响应。两种本地地址均将 `/chat/completions` 拼到上游 Base URL；例如方舟收到 `/api/v3/chat/completions`，自定义上游若以 `/v1` 结尾则收到 `/v1/chat/completions`。
+4. 在游戏中发起一次 AI 对话。看板会先显示进行中的条目，结束后可查看完整响应。两种本地地址均将 `/chat/completions` 拼到上游 Base URL；例如方舟收到 `/api/v3/chat/completions`，自定义上游若以 `/v1` 结尾则收到 `/v1/chat/completions`。
 
-端口若被其他程序占用，启动窗口会提示并且不会自动换端口或连接其他服务。请手动编辑 `config.json` 的 `port` 后重新启动。桌面程序适用于 Windows x64，需要本机 Windows Node.js（建议 22 或更新版本）、.NET 7 Windows Desktop Runtime 和 Microsoft Edge WebView2 Runtime；无需安装 npm 依赖，也不需要打开浏览器。
+端口被其他程序占用时，请先释放端口，再重新启动网关。桌面程序适用于 Windows x64，EXE 已包含 Node.js、.NET Windows Desktop Runtime 和备用 WebView2 Runtime。
+
+自行打包时，发布 `desktop/ChongzhenGateway.csproj`。用 `NodeRuntimePath` 指定包含 Windows x64 `node.exe` 和 `LICENSE` 的目录，用 `WebView2RuntimePath` 指定微软 WebView2 Fixed Version x64 解压目录。发布目录中的 `ChongzhenGateway.exe` 可与 `prompts` 一起分发。
 
 ## 页面
 
@@ -24,8 +27,7 @@
   - **结构化 · Pretty JSON**：选择原始上行、转发上行或下行响应，展开 JSON 树。SSE 还提供解析后的事件和拼装文本。
   - **原始 · Raw**：查看原始请求方法、路径、完整 URL、头和正文，以及响应状态行、头和正文。可以复制原始上行。UTF-8 响应保留原始文本，包括 SSE 分隔和结束标记；压缩或非文本正文保留原始字节的 Base64。`Authorization`、Cookie 等敏感头保留名称、隐藏取值；转发不受脱敏影响。
   - **提示词**：查看实际转发给模型的系统提示词、开发者提示词和网关追加的阶段指令。默认渲染 Markdown，也可切换到原文。
-- **上游模型配置 `/settings`**：手动填写可信上游 Base URL。点击模型旁的「获取模型列表」，然后从下拉框选择模型。选「跟随游戏」时使用游戏传来的模型。获取列表可使用覆盖 Key 或连通性测试区的临时 Key。保存后，新请求立即使用最新的转发配置，在途请求继续使用原设置。监听端口在下次启动时生效，重启前首页显示当前可用的游戏地址，重启后请同步更新游戏内的地址。手动编辑 `config.json` 后需重启。
-- **测试上游连通性**向表单中的地址发 `GET /models`，不发对话、不启动推理。可填临时 Key，测试后不会保存；留空时不会借用已保存的 Key。`401`、`403`、`404` 也说明已收到 HTTP 响应，但不能证明 Key、路由权限或模型可用。若推理仍报错，请看请求详情中的状态和上游正文。
+- **上游模型配置 `/settings`**：手动填写可信上游 Base URL，点击「获取模型列表」后从下拉框选择。获取列表使用模型下方的临时 Key 或已启用的覆盖 Key，临时 Key 不会保存。选「跟随游戏」时使用游戏传来的模型。保存后，新请求立即使用最新的转发配置，在途请求继续使用原设置。监听端口在下次启动时生效，重启前首页显示当前可用的游戏地址，重启后请同步更新游戏内的地址。
 
 ### 官方上游地址
 
@@ -39,21 +41,21 @@
 
 ## 三档提示词模式
 
-在首页切换，立即生效并写入 `config.json` 的 `hijackMode`。
+在首页切换，设置立即生效并自动保存。
 
 | 模式 | 行为 |
 | --- | --- |
 | 透传 `passthrough`（默认） | 不改写提示词。 |
 | 优化 `optimized` | 明末世界推演官使用共享世界骨架，Phase 1 的最后一条玩家消息追加优化版阶段指令。 |
-| 独裁 `dictator` | 使用同一世界骨架，Phase 1 追加独裁版阶段指令。 |
+| 独裁 `dictator` | 替换系统消息的背景前言，保留数据库附录、示例与执行契约。各阶段共用意图规则，Phase 1 追加规划指令，Phase 3 追加报告规则。 |
 
-世界推演官须同时具备系统消息的「你是明末世界推演官」与 `# Harness Agent 能力契约`、非空 `tools`，以及玩家消息的 `Harness 稳定前缀锚点`。阶段取自最后一条玩家消息；Phase 1 修复、Phase 2 和 Phase 3 不追加阶段指令。皇帝秘书和任务管理系统保持透传。
+世界推演官须同时具备系统消息的「你是明末世界推演官」与 `# Harness Agent 能力契约`、非空 `tools`，以及玩家消息的 `Harness 稳定前缀锚点`。阶段取自最后一条玩家消息。Phase 1 修复和 Phase 2 不追加阶段指令。皇帝秘书和任务管理系统保持透传。
 
-可在 `rules.json` 的 `modes` 中编辑各档规则，提示词放在 `prompts/`。规则支持 `patch`、`replace_full`、`replace_before_marker` 及 `appendUserByPhase`；文件修改即时生效。
+桌面 EXE 内置三档规则，从旁边的 `prompts/` 加载提示词。修改提示词文件后，新请求会读取更新后的内容。源码运行时可编辑 `rules.json` 的 `modes`，支持 `patch`、`replace_full`、`replace_before_marker` 和 `appendUserByPhase`。
 
 ## 本地数据与边界
 
-- `logs/requests.jsonl` 保存完整会话和响应，重启可继续查询。不会自动轮换；需要时用看板「清空记录」。清空前已开始的请求可以继续转发，但不会补写回日志。日志不做正文脱敏，不要公开分享日志或包含个人信息的原始视图。
-- 默认 `config.json` 的覆盖 Key 和模型名为空。只有主动开启 Key 覆盖并保存时，才会把覆盖 Key 明文存于该文件，配置接口不会回显。切换不同上游地址时，如仍要覆盖 Key，必须重新填写。只向可信上游转发真实游戏 Key，建议使用 HTTPS。
+- 桌面版将完整会话和响应写到 `%LOCALAPPDATA%\ChongzhenGateway\logs\requests.jsonl`，重启可继续查询。日志不会自动轮换，需要时在看板上点击「清空记录」。清空前已开始的请求可以继续转发，但不会补写回日志。日志不做正文脱敏，不要公开分享日志或包含个人信息的原始视图。
+- 默认配置的上游 Base URL、覆盖 Key 和覆盖模型名为空。桌面版将从界面保存的设置写入当前 Windows 用户的注册表。主动开启 Key 覆盖并保存时，覆盖 Key 以明文保存在本机设置中，配置接口不会回显。切换不同上游地址时，如仍要覆盖 Key，必须重新填写。只向可信上游转发真实游戏 Key，建议使用 HTTPS。
 - 支持本机 `POST /chat/completions` 及 `GET /models`（两者也可加 `/v1`）。本机页面及接口不接受跨站网页请求。请勿使用端口转发或反向代理把看板暴露到公网。
 - 请求体上限为 64 MiB；上游响应边转发边旁路缓存，结束后写盘。请求时限为整个上游请求的总时限；若已在流式输出，超时只能中断连接并在看板记录原因。模型可能生成很长的响应，注意本机内存和磁盘空间。

@@ -141,14 +141,13 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.
   padding: clamp(16px, 2vw, 24px) var(--gutter) clamp(16px, 2vw, 24px);
 }
 #monitorPage { height: calc(100svh - var(--bar-height)); }
-#settingsPage { max-width: 1680px; }
+#settingsPage { max-width: 900px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; flex: none; }
 .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; padding: 7px 10px; border: 1px solid #d8cfe6; border-radius: 9px; background: #faf8fde8; font-size: 12px; text-decoration: none; }
 .endpoint span { color: var(--muted); }
 .endpoint code { min-width: 0; color: var(--accent-strong); font-size: 13px; overflow-wrap: anywhere; }
 .endpoint:hover { border-color: var(--control-edge); background: var(--panel); }
-.monitor-grid, .settings-grid { display: grid; gap: var(--panel-gap); flex: 1 1 auto; min-height: 0; align-items: stretch; }
-.monitor-grid { grid-template-columns: minmax(300px, .4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.monitor-grid { display: grid; grid-template-columns: minmax(300px, .4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--panel-gap); flex: 1 1 auto; min-height: 0; align-items: stretch; }
 .panel { min-width: 0; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; min-height: 55px; border-bottom: 1px solid var(--edge); flex: none; }
 .stream { display: flex; flex-direction: column; min-height: 0; height: 100%; }
@@ -291,24 +290,21 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .notice.error { border-color: #e8c5d0; color: var(--red); background: #fbeef1; }
 .notice.success { border-color: #c4ded2; color: var(--green); background: #eaf4ee; }
 #monitorWarning, #configNotice { margin-bottom: 12px; }
-.settings-grid { grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); align-items: start; align-content: start; }
-.settings-panel { display: flex; flex-direction: column; }
-fieldset, .side-body { padding: 18px 20px; flex: 1 1 auto; display: flex; flex-direction: column; }
-fieldset { border: 0; margin: 0; min-width: 0; }
-fieldset > label, .field label, .side-body label { display: block; margin-bottom: 5px; font-weight: 650; }
-.side-body label .hint { font-weight: 400; }
+fieldset { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 18px 20px; border: 0; }
+fieldset > label, .field label { display: block; margin-bottom: 5px; font-weight: 650; }
+.field label .hint { font-weight: 400; }
 .field { min-width: 0; }
 .field .hint { margin-top: 5px; }
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 fieldset > .field, .form-row { margin-top: 16px; }
 .settings-actions { margin-top: 20px; }
 .model-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.model-list-key { margin-top: 10px; }
 #baseHint, #modelListNotice { margin-top: 5px; }
 .settings-actions, .address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .address-row { flex-direction: row; align-content: center; }
 .feedback { color: var(--green); font-size: 13px; }
 .feedback.error { color: var(--red); }
-.side-body > :is(button, .notice) { margin-top: 9px; }
 .address { min-width: 0; color: var(--accent-strong); font-size: 14px; overflow-wrap: anywhere; }
 .address-row > button { margin-top: 0; }
 .clipboard-shadow { position: fixed; top: 0; left: -300vw; }
@@ -320,8 +316,7 @@ fieldset > .field, .form-row { margin-top: 16px; }
 }
 @media (max-width: 820px) {
   #monitorPage { height: auto; }
-  .monitor-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); }
-  .monitor-grid { grid-template-rows: none; }
+  .monitor-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .stream, .inspector { height: auto; }
   .empty { min-height: 240px; }
   .log-list { min-height: 70px; max-height: 40vh; }
